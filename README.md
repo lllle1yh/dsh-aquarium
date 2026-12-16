@@ -1,120 +1,122 @@
 # dsh-Aquarium
 
-A transparent ASCII aquarium for the **DeepSeek Harness (DSH)** Web UI: three
-gliding ASCII sharks (two classic + one mako) and a loose school of small fish
-drifting across the app background, drawn only with monospace characters. The
-layer is completely click-through and never paints an opaque surface, so the
-host's own background and content stay visible.
+A transparent ASCII aquarium plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web UI. Three ASCII sharks and a school of small fish drift slowly across the app background, drawn entirely with monospace glyphs on a click-through canvas.
 
-![license](https://img.shields.io/badge/license-MIT-blue.svg)
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
 ## Features
 
-- **Pure ASCII art** — every shark cell is a character from the upstream glyph
-  ramps (`:;t%SX8#@`, fins `%;tS:`, ridge `@8%`, edge `.',``, eye `o`); no
-  solid/colored block fills.
-- **Transparent & unobtrusive** — a fixed full-viewport `<canvas>` in the
-  `shell.overlay` slot with `pointer-events: none`; only `clearRect` + glyphs,
-  no backdrop, no gradients, no pointer listeners.
-- **Neutral monochrome ink** — sharks use the host theme's primary label colour
-  (deeper on light themes, brighter on dark themes); fish keep the lighter
-  secondary label colour so the `-` schools stay soft. Both automatically follow
-  a theme switch. No aquarium blue tint.
-- **Calm motion** — upstream `ascii-sharks` schooling / pursuit / predation
-  simulation slowed to ~0.45×, with a finer glyph grid (≈2× blocks) so turning
-  sharks stay readable.
-- **Small fish visible** — the fish school dashes get a larger font so they read
-  as swimming schools rather than dust, while staying lighter than the sharks.
-- **Three sharks, larger cast** — base length `clamp(minSide * 0.56, 210, 560)`
-  px, relative sizes 1.0 / 0.78 / 0.7.
-- **Respectful** — pauses when the tab is hidden, renders one still frame under
-  `prefers-reduced-motion`, cleans up observers/listeners/RAF on unmount.
+- **Pure ASCII artwork** — sharks are rendered glyph-by-glyph from the upstream `ascii-sharks` shape and shading model: no bitmap assets and no solid block fills.
+- **Transparent, click-through layer** — the canvas paints glyphs over the page background and never draws an opaque backdrop. Pointer events pass straight through to the UI.
+- **Theme-aware monochrome ink** — sharks use the host theme's primary label colour and fish use the lighter secondary label colour; both follow light and dark themes without a hard-coded tint.
+- **Calm motion** — the upstream schooling, pursuit and predation simulation runs at a reduced pace. Sharks cruise in gently curving paths while fish schools scatter and regroup.
+- **Larger cast, finer grid** — three sharks (two classic and one mako) at a larger base size, on a finer glyph grid so silhouettes stay readable while turning.
+- **Reduced motion and visibility handling** — the scene settles into a still frame under `prefers-reduced-motion` and pauses while the tab is hidden.
+- **No runtime dependencies** — the browser module inlines the engine and requires only DSH's own Web runtime.
 
-## Install
+## Requirements
 
-Requires DeepSeek Harness with the Web UI (tested against DSH desktop 0.2.1).
+- DeepSeek Harness with a Web UI (Desktop or Web profile).
+- [Node.js](https://nodejs.org/) 22 or newer is required only when rebuilding from source.
 
-**From the DSH plugin manager** (recommended for Desktop): open **插件 →
-创建你的插件 / 添加** → choose this repository's directory, or install the
-GitHub repository as a plugin source if your build supports `github:` specs.
+## Installation
 
-**From the CLI** (Web profiles):
+### DSH plugin manager
+
+1. Open **Plugins** in DeepSeek Harness.
+2. Choose **Add plugin** / **Create your plugin** and point it at a local checkout of this repository, or add it from its Git source.
+3. Enable **Aquarium** if it is not already enabled.
+4. Restart DeepSeek Harness for the client module to be loaded.
+
+### Command line
 
 ```powershell
 dsh plugin --profile <profile> add github:lllle1yh/dsh-aquarium
 ```
 
-After installation, fully restart DeepSeek Harness once so the Client module
-is composed into the page (a plain page refresh may not pick up a new client
-bundle generation; subsequent edits are picked up by the Host's client-bundle
-watcher and a refresh).
+Replace `<profile>` with your Web profile name (for example `web` or `desktop`).
 
-The plugin registers itself as **水族馆 / Aquarium** in the plugin list; it has
-no settings page — tune the constants described below and rebuild.
+## Usage
 
-## Layout
+After installation the aquarium is always on behind the interface. It registers in DSH's frame-wide overlay slot as a fixed, full-viewport `<canvas>` with `pointer-events: none`; nothing in the UI is blocked or re-laid out.
+
+The plugin currently has no settings page. Behaviour is defined by the constants listed under [Configuration](#configuration); edit them and rebuild.
+
+## Configuration
+
+| Setting | Where | Current value |
+| --- | --- | --- |
+| Layer opacity / fish density | `src/client.js` (`LOOK`) | `1` / `0.9` |
+| Shark ink / fish ink | `src/client.js` | `--dsw-alias-label-primary` / `--dsw-alias-label-secondary` |
+| Shark base length | `vendor/upstream/world.ts` | `clamp(minSide * 0.56, 210, 560)` px |
+| Shark cast | `vendor/engine-adapter.js` (`AQ_SHARKS`) | classic 1.0, classic 0.78, mako 0.7 |
+| Fish population cap | `vendor/engine-adapter.js` | `170 × density` (minimum 24) |
+| Motion scale | `vendor/engine-adapter.js` | `0.45×` |
+| Glyph grid | `vendor/upstream/renderer.ts` | cell width `width / 200`, clamped 6–9 px |
+| Glyph alpha budget | `vendor/upstream/renderer.ts` | sharks 0.32–0.78, eye 0.88, fish 0.55–0.9 |
+| Reduced motion | automatic | settles, then renders one frame |
+
+After editing TypeScript sources under `vendor/upstream/`, rebuild the engine chunk and the client module:
+
+```sh
+npm run build:engine
+npm run build
+```
+
+## Development
+
+### Project structure
 
 ```
 dsh-Aquarium/
-  package.json            Harness bundle manifest (Host row + Client half)
-  cordis.patch.yml        inserts the `dsh-aquarium` plugin row
-  index.js                Host half (no Host behaviour; exists for inventory)
-  client.js               GENERATED single-file Client module served to the browser
-  src/client.js           authored Client glue: shell.overlay registration + React hook
-  vendor/upstream/*.ts    vendored upstream ascii-sharks sources (MIT), patches a-l
-  vendor/engine-adapter.js  authored plumbing: fixed loop, resize/DPR, pause/resume, retint
-  vendor/aquarium-engine.js  GENERATED engine chunk (plain JS, no imports)
-  vendor/build-engine.mjs strips types from vendor/upstream and writes the engine chunk
-  vendor/smoke.mjs        headless contract test for the engine
-  build.mjs               concatenates vendor engine + src/client.js -> client.js
-  test/glue.mjs           headless wiring test for the generated client.js
-  locale/{en,zh}.json     plugin title/description shown in the plugin manager
-  icon.svg                plugin icon
+├── package.json              DSH bundle manifest (Host row + Client module)
+├── cordis.patch.yml          inserts the `dsh-aquarium` plugin row
+├── index.js                  Host half (no Host behaviour; inventory only)
+├── client.js                 generated single-file Client module served to the browser
+├── src/
+│   └── client.js             shell.overlay registration and React lifecycle glue
+├── vendor/
+│   ├── upstream/             vendored ascii-sharks sources (MIT), patched for DSH
+│   ├── engine-adapter.js     fixed-timestep loop, resize/DPR, pause/resume, retinting
+│   ├── aquarium-engine.js    generated plain-ES2020 engine chunk
+│   ├── build-engine.mjs      strips TypeScript and concatenates the engine
+│   ├── smoke.mjs             headless engine contract test
+│   └── README.md             upstream patch list and engine notes
+├── test/
+│   └── glue.mjs              headless wiring test for the generated client module
+├── locale/                   plugin title and description (en, zh)
+└── icon.svg                  plugin icon
 ```
 
-## Build & test
+### Build
 
 ```sh
-node vendor/build-engine.mjs   # rebuild the engine chunk from vendor/upstream
-node build.mjs                 # inline it into the served client.js
-node vendor/smoke.mjs          # engine contract test (transparency, API, lifecycle)
-node test/glue.mjs             # generated-client wiring test (slot, theme, visibility, teardown)
+npm run build:engine   # vendor/upstream/*.ts -> vendor/aquarium-engine.js
+npm run build          # vendor/aquarium-engine.js + src/client.js -> client.js
 ```
 
-No bundler or runtime dependency is needed: the client module inlines the
-engine as plain ES2020.
+The build scripts require Node.js 22+ and use only Node built-ins. In particular, `vendor/build-engine.mjs` strips TypeScript with `node:module`'s type-stripping API.
 
-## Where it renders
+### Tests
 
-The Client half registers one entry in the `shell.overlay` slot (the frame-wide,
-click-through layer above every column) and renders a fixed, full-viewport
-`<canvas>` with `pointer-events: none`. The engine keeps the canvas fully
-transparent — every frame starts with a full `clearRect` and only glyphs are
-painted — so the app's own background and content stay visible underneath.
+```sh
+npm test
+```
 
-The glyph tone follows `--dsw-alias-label-primary` (resolved from the canvas's
-computed `color`) and is re-read whenever the host flips light/dark.
-`prefers-reduced-motion` settles the scene into a single still frame; the
-animation also pauses while the tab is hidden.
+`vendor/smoke.mjs` exercises the engine headlessly with a stub canvas context; `test/glue.mjs` loads the generated client module and checks its slot registration and lifecycle wiring.
 
-## Tuning
+## How it works
 
-- `src/client.js`: `LOOK.opacity`, `LOOK.density`, and the ink CSS variable.
-- `vendor/upstream/renderer.ts`: cell size (`width / 200`, clamped 6–9), glyph
-  alpha budget (`GLYPH_ALPHA_*`, `EYE_ALPHA`, `FISH_ALPHA_*`), solid-coverage
-  threshold, block fill (disabled), fish font.
-- `vendor/upstream/world.ts`: shark base length and fish cap.
-- `vendor/engine-adapter.js`: shark cast, motion scale (0.45), fish budget,
-  fixed timestep, DPR cap.
-- Rebuild after editing (`node vendor/build-engine.mjs && node build.mjs`).
+- **Engine** — `vendor/upstream/` contains the MIT-licensed `ascii-sharks` renderer and world simulation with documented local patches: transparent clearing instead of an opaque backdrop, monochrome theme ink, a finer glyph grid, glyph-only sharks, larger fish glyphs and a calmer pace. Patches are marked inline as `[dsh-aquarium patch a-m]`.
+- **Adapter** — `vendor/engine-adapter.js` owns the fixed-timestep loop, `ResizeObserver` handling (DPR capped at 2), visibility/reduced-motion behaviour, and live retinting.
+- **Client** — `src/client.js` registers a single entry in `shell.overlay`, mounts the canvas, resolves the theme colours from CSS custom properties, and tears everything down on unmount.
+- **Build** — the generated `client.js` bundles the engine and glue into one dependency-free module for DSH's browser module loader.
 
-Every divergence from upstream is marked inline with
-`[dsh-aquarium patch a-l]`; see `vendor/README.md` for the patch list.
+## Credits
 
-## Credits & license
+- [ascii-sharks](https://github.com/stackedlol/ascii-sharks) by drewdi — the original ASCII shark shapes, renderer and simulation, licensed under MIT. A copy of its license is included at `vendor/LICENSE.ascii-sharks` and `vendor/upstream/LICENSE`.
+- DSH is developed by [DeepSeek](https://github.com/deepseek-ai).
 
-- Engine and simulation: **ascii-sharks** by drewdi — MIT, upstream
-  <https://github.com/stackedlol/ascii-sharks>, vendored under `vendor/upstream/`
-  with the original license at `vendor/LICENSE.ascii-sharks`.
-- Plugin glue, DSH integration, transparency/ink/motion adaptations: MIT,
-  see `LICENSE`.
+## License
+
+[MIT](LICENSE) © dsh-Aquarium contributors. Vendored upstream portions remain under their original MIT license.
