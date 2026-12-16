@@ -31,7 +31,11 @@ A transparent ASCII aquarium plugin for the [DeepSeek Harness](https://github.co
 ### Command line
 
 ```powershell
+# from the GitHub repository
 dsh plugin --profile <profile> add github:lllle1yh/dsh-aquarium
+
+# or from npm
+dsh plugin --profile <profile> add dsh-aquarium
 ```
 
 Replace `<profile>` with your Web profile name (for example `web` or `desktop`).

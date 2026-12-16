@@ -28,6 +28,10 @@
     "test": "node vendor/smoke.mjs && node test/glue.mjs",
     "check": "node vendor/build-engine.mjs && node build.mjs && node vendor/smoke.mjs && node test/glue.mjs"
   },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -42,7 +46,9 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "icon.svg"
+    "icon.svg",
+    "vendor/LICENSE.ascii-sharks",
+    "CHANGELOG.md"
   ],
   "dsh": {
     "bundle": {
