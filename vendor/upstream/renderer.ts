@@ -30,8 +30,8 @@ const WAKE = DOT_CLASSES - 1;
 // but never fully opaque, fish stay between 0.3 and 0.55, dots 0.1 to 0.5.
 const DOT_ALPHA_MIN = 0.1;
 const DOT_ALPHA_MAX = 0.5;
-const FISH_ALPHA_MIN = 0.5;
-const FISH_ALPHA_MAX = 0.85;
+const FISH_ALPHA_MIN = 0.55;
+const FISH_ALPHA_MAX = 0.9;
 const SKIN_BLOCK_ALPHA = 0.55;
 const GLYPH_ALPHA_MIN = 0.32;
 const GLYPH_ALPHA_MAX = 0.78;
@@ -279,6 +279,9 @@ export class AsciiRenderer {
 
   // [dsh-aquarium patch b] Theme ink (r, g, b) and a global opacity multiplier.
   private ink: [number, number, number] = [150, 205, 235];
+  // [dsh-aquarium patch m] Fish keep their own lighter tone so the small
+  // dashes do not get darkened along with the shark ink.
+  private fishInk: [number, number, number] | null = null;
   private opacity = 1;
 
   private dotKind = new Uint8Array(0); // 0 none, 1 blue, 2 green, 3 red, 4 pale
@@ -338,6 +341,23 @@ export class AsciiRenderer {
     return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
   }
 
+  /** [dsh-aquarium patch m] Fish ink (falls back to the shark ink). */
+  private fishRgba(alpha: number) {
+    const [r, g, b] = this.fishInk ?? this.ink;
+    const a = clamp(alpha * this.opacity, 0, 0.98);
+    return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+  }
+
+  /** [dsh-aquarium patch m] Optional lighter ink for the fish dashes. */
+  setFishInk(r: number, g: number, b: number) {
+    this.fishInk = [
+      clamp(Math.round(r), 0, 255),
+      clamp(Math.round(g), 0, 255),
+      clamp(Math.round(b), 0, 255),
+    ];
+    this.buildStyles();
+  }
+
   /** [dsh-aquarium patch b] Retint without touching the simulation. */
   setInk(r: number, g: number, b: number) {
     this.ink = [
@@ -365,7 +385,7 @@ export class AsciiRenderer {
     }
     this.fishStyles = FISH_ALPHAS.map((_, i) => {
       const t = i / (FISH_ALPHAS.length - 1);
-      return this.rgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
+      return this.fishRgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
     });
   }
 

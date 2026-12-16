@@ -714,8 +714,8 @@ const DOT_CLASSES = 5;
 const WAKE = DOT_CLASSES - 1;
 const DOT_ALPHA_MIN = 0.1;
 const DOT_ALPHA_MAX = 0.5;
-const FISH_ALPHA_MIN = 0.5;
-const FISH_ALPHA_MAX = 0.85;
+const FISH_ALPHA_MIN = 0.55;
+const FISH_ALPHA_MAX = 0.9;
 const SKIN_BLOCK_ALPHA = 0.55;
 const GLYPH_ALPHA_MIN = 0.32;
 const GLYPH_ALPHA_MAX = 0.78;
@@ -1124,6 +1124,7 @@ class AsciiRenderer {
         205,
         235
     ];
+    fishInk = null;
     opacity = 1;
     dotKind = new Uint8Array(0);
     dotPhase = new Float32Array(0);
@@ -1171,6 +1172,19 @@ class AsciiRenderer {
         const a = clamp(alpha * this.opacity, 0, 0.98);
         return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
     }
+    fishRgba(alpha) {
+        const [r, g, b] = this.fishInk ?? this.ink;
+        const a = clamp(alpha * this.opacity, 0, 0.98);
+        return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+    }
+    setFishInk(r, g, b) {
+        this.fishInk = [
+            clamp(Math.round(r), 0, 255),
+            clamp(Math.round(g), 0, 255),
+            clamp(Math.round(b), 0, 255)
+        ];
+        this.buildStyles();
+    }
     setInk(r, g, b) {
         this.ink = [
             clamp(Math.round(r), 0, 255),
@@ -1193,7 +1207,7 @@ class AsciiRenderer {
         }
         this.fishStyles = FISH_ALPHAS.map((_, i)=>{
             const t = i / (FISH_ALPHAS.length - 1);
-            return this.rgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
+            return this.fishRgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
         });
     }
     get cellWidth() {
@@ -1933,6 +1947,8 @@ function AqEngine(canvas, options) {
   this.density = aqDensity(opts.density);
   this.reducedMotion = !!opts.reducedMotion;
   this.ink = aqParseColor(opts.color);
+  // [dsh-aquarium patch m] Optional separate, lighter ink for the fish dashes.
+  this.fishInk = opts.fishColor ? aqParseColor(opts.fishColor) : null;
 
   // [dsh-aquarium patch d] Density only scales the fish budget; the shark cast
   // is fixed, so the layer always reads as two big sharks and a mako.
@@ -1943,6 +1959,7 @@ function AqEngine(canvas, options) {
   this.renderer = new AsciiRenderer(canvas);
   this.renderer.setOpacity(this.opacity);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (this.fishInk) this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
   this.world = new World(AQ_SHARKS, undefined, this.maxFish);
 
   this.resizeObserver = null;
@@ -2077,10 +2094,14 @@ AqEngine.prototype.resume = function () {
   this.schedule();
 };
 
-AqEngine.prototype.setColor = function (color) {
+AqEngine.prototype.setColor = function (color, fishColor) {
   if (this.destroyed) return;
   this.ink = aqParseColor(color);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (typeof fishColor === "string") {
+    this.fishInk = aqParseColor(fishColor);
+    this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
+  }
   // Retint the standing frame immediately when no frame will follow.
   if (this.userPaused || this.reducedMotion) {
     this.renderer.render(this.world, AQ_STEP);
@@ -2130,8 +2151,8 @@ function createAquarium(canvas, options) {
     resume: function () {
       engine.resume();
     },
-    setColor: function (color) {
-      engine.setColor(color);
+    setColor: function (color, fishColor) {
+      engine.setColor(color, fishColor);
     },
   };
 }
@@ -2162,13 +2183,21 @@ window.__ModuleLoader__.load({
     };
 
     /**
-     * Monochrome ink: the layer draws with the host's own PRIMARY label
-     * colour (declared on the canvas in CSS below), so light/dark themes get a
-     * deeper neutral grey exactly like body text -?no aquarium tinting.
+     * Sharks draw with the host's primary label colour (deep neutral ink);
+     * fish keep the lighter secondary label colour so the small `-` dashes
+     * stay soft and do not get darkened with the sharks. Both are resolved
+     * from CSS variables declared on this layer's own DOM nodes, so light/dark
+     * theme flips are followed automatically; there is no aquarium tint.
      */
     function currentInk(canvas) {
       const value = window.getComputedStyle(canvas).color;
       return value && value !== 'rgba(0, 0, 0, 0)' ? value : 'rgb(110, 118, 130)';
+    }
+
+    function currentFishInk(probe) {
+      if (!probe) return 'rgb(150, 158, 170)';
+      const value = window.getComputedStyle(probe).color;
+      return value && value !== 'rgba(0, 0, 0, 0)' ? value : 'rgb(150, 158, 170)';
     }
 
     /** Subscribe to the host theme so the ink never keeps a stale tone. */
@@ -2198,6 +2227,7 @@ window.__ModuleLoader__.load({
 
     function AquariumLayer(props) {
       const canvasRef = React.useRef(null);
+      const fishProbeRef = React.useRef(null);
 
       React.useEffect(() => {
         const canvas = canvasRef.current;
@@ -2210,6 +2240,7 @@ window.__ModuleLoader__.load({
           const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
           const api = createAquarium(canvas, {
             color: currentInk(canvas),
+            fishColor: currentFishInk(fishProbeRef.current),
             opacity: LOOK.opacity,
             density: LOOK.density,
             reducedMotion: reducedQuery.matches,
@@ -2217,11 +2248,11 @@ window.__ModuleLoader__.load({
 
           let disposed = false;
 
-          // Re-read the computed ink when the host theme flips.
+          // Re-read the computed inks when the host theme flips.
           const refreshTone = () => {
             if (disposed) return;
             try {
-              api.setColor(currentInk(canvas));
+              api.setColor(currentInk(canvas), currentFishInk(fishProbeRef.current));
             } catch {
               /* tint failure must not stop the animation */
             }
@@ -2278,6 +2309,19 @@ window.__ModuleLoader__.load({
             height: '100%',
             opacity: '1',
             color: 'var(--dsw-alias-label-primary)',
+          },
+        }),
+        // Invisible probe inside our own overlay: the browser resolves the
+        // secondary-label CSS variable to a concrete rgb() we can read.
+        h('span', {
+          ref: fishProbeRef,
+          style: {
+            position: 'absolute',
+            width: 0,
+            height: 0,
+            overflow: 'hidden',
+            visibility: 'hidden',
+            color: 'var(--dsw-alias-label-secondary)',
           },
         }),
       );

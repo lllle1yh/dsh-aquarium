@@ -711,8 +711,8 @@ const DOT_CLASSES = 5;
 const WAKE = DOT_CLASSES - 1;
 const DOT_ALPHA_MIN = 0.1;
 const DOT_ALPHA_MAX = 0.5;
-const FISH_ALPHA_MIN = 0.5;
-const FISH_ALPHA_MAX = 0.85;
+const FISH_ALPHA_MIN = 0.55;
+const FISH_ALPHA_MAX = 0.9;
 const SKIN_BLOCK_ALPHA = 0.55;
 const GLYPH_ALPHA_MIN = 0.32;
 const GLYPH_ALPHA_MAX = 0.78;
@@ -1121,6 +1121,7 @@ class AsciiRenderer {
         205,
         235
     ];
+    fishInk = null;
     opacity = 1;
     dotKind = new Uint8Array(0);
     dotPhase = new Float32Array(0);
@@ -1168,6 +1169,19 @@ class AsciiRenderer {
         const a = clamp(alpha * this.opacity, 0, 0.98);
         return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
     }
+    fishRgba(alpha) {
+        const [r, g, b] = this.fishInk ?? this.ink;
+        const a = clamp(alpha * this.opacity, 0, 0.98);
+        return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+    }
+    setFishInk(r, g, b) {
+        this.fishInk = [
+            clamp(Math.round(r), 0, 255),
+            clamp(Math.round(g), 0, 255),
+            clamp(Math.round(b), 0, 255)
+        ];
+        this.buildStyles();
+    }
     setInk(r, g, b) {
         this.ink = [
             clamp(Math.round(r), 0, 255),
@@ -1190,7 +1204,7 @@ class AsciiRenderer {
         }
         this.fishStyles = FISH_ALPHAS.map((_, i)=>{
             const t = i / (FISH_ALPHAS.length - 1);
-            return this.rgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
+            return this.fishRgba(FISH_ALPHA_MIN + (FISH_ALPHA_MAX - FISH_ALPHA_MIN) * t);
         });
     }
     get cellWidth() {
@@ -1930,6 +1944,8 @@ function AqEngine(canvas, options) {
   this.density = aqDensity(opts.density);
   this.reducedMotion = !!opts.reducedMotion;
   this.ink = aqParseColor(opts.color);
+  // [dsh-aquarium patch m] Optional separate, lighter ink for the fish dashes.
+  this.fishInk = opts.fishColor ? aqParseColor(opts.fishColor) : null;
 
   // [dsh-aquarium patch d] Density only scales the fish budget; the shark cast
   // is fixed, so the layer always reads as two big sharks and a mako.
@@ -1940,6 +1956,7 @@ function AqEngine(canvas, options) {
   this.renderer = new AsciiRenderer(canvas);
   this.renderer.setOpacity(this.opacity);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (this.fishInk) this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
   this.world = new World(AQ_SHARKS, undefined, this.maxFish);
 
   this.resizeObserver = null;
@@ -2074,10 +2091,14 @@ AqEngine.prototype.resume = function () {
   this.schedule();
 };
 
-AqEngine.prototype.setColor = function (color) {
+AqEngine.prototype.setColor = function (color, fishColor) {
   if (this.destroyed) return;
   this.ink = aqParseColor(color);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (typeof fishColor === "string") {
+    this.fishInk = aqParseColor(fishColor);
+    this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
+  }
   // Retint the standing frame immediately when no frame will follow.
   if (this.userPaused || this.reducedMotion) {
     this.renderer.render(this.world, AQ_STEP);
@@ -2127,8 +2148,8 @@ function createAquarium(canvas, options) {
     resume: function () {
       engine.resume();
     },
-    setColor: function (color) {
-      engine.setColor(color);
+    setColor: function (color, fishColor) {
+      engine.setColor(color, fishColor);
     },
   };
 }

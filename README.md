@@ -16,14 +16,15 @@ host's own background and content stay visible.
 - **Transparent & unobtrusive** — a fixed full-viewport `<canvas>` in the
   `shell.overlay` slot with `pointer-events: none`; only `clearRect` + glyphs,
   no backdrop, no gradients, no pointer listeners.
-- **Neutral monochrome ink** — the host theme's primary label colour, so it is
-  darker on light themes and lighter on dark themes and automatically follows a
-  theme switch. No aquarium blue tint.
+- **Neutral monochrome ink** — sharks use the host theme's primary label colour
+  (deeper on light themes, brighter on dark themes); fish keep the lighter
+  secondary label colour so the `-` schools stay soft. Both automatically follow
+  a theme switch. No aquarium blue tint.
 - **Calm motion** — upstream `ascii-sharks` schooling / pursuit / predation
   simulation slowed to ~0.45×, with a finer glyph grid (≈2× blocks) so turning
   sharks stay readable.
-- **Small fish visible** — the fish school dashes get a larger font and higher
-  alpha so they read as swimming schools rather than dust.
+- **Small fish visible** — the fish school dashes get a larger font so they read
+  as swimming schools rather than dust, while staying lighter than the sharks.
 - **Three sharks, larger cast** — base length `clamp(minSide * 0.56, 210, 560)`
   px, relative sizes 1.0 / 0.78 / 0.7.
 - **Respectful** — pauses when the tab is hidden, renders one still frame under

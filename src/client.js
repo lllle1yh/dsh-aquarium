@@ -22,13 +22,21 @@ window.__ModuleLoader__.load({
     };
 
     /**
-     * Monochrome ink: the layer draws with the host's own PRIMARY label
-     * colour (declared on the canvas in CSS below), so light/dark themes get a
-     * deeper neutral grey exactly like body text -?no aquarium tinting.
+     * Sharks draw with the host's primary label colour (deep neutral ink);
+     * fish keep the lighter secondary label colour so the small `-` dashes
+     * stay soft and do not get darkened with the sharks. Both are resolved
+     * from CSS variables declared on this layer's own DOM nodes, so light/dark
+     * theme flips are followed automatically; there is no aquarium tint.
      */
     function currentInk(canvas) {
       const value = window.getComputedStyle(canvas).color;
       return value && value !== 'rgba(0, 0, 0, 0)' ? value : 'rgb(110, 118, 130)';
+    }
+
+    function currentFishInk(probe) {
+      if (!probe) return 'rgb(150, 158, 170)';
+      const value = window.getComputedStyle(probe).color;
+      return value && value !== 'rgba(0, 0, 0, 0)' ? value : 'rgb(150, 158, 170)';
     }
 
     /** Subscribe to the host theme so the ink never keeps a stale tone. */
@@ -58,6 +66,7 @@ window.__ModuleLoader__.load({
 
     function AquariumLayer(props) {
       const canvasRef = React.useRef(null);
+      const fishProbeRef = React.useRef(null);
 
       React.useEffect(() => {
         const canvas = canvasRef.current;
@@ -70,6 +79,7 @@ window.__ModuleLoader__.load({
           const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
           const api = createAquarium(canvas, {
             color: currentInk(canvas),
+            fishColor: currentFishInk(fishProbeRef.current),
             opacity: LOOK.opacity,
             density: LOOK.density,
             reducedMotion: reducedQuery.matches,
@@ -77,11 +87,11 @@ window.__ModuleLoader__.load({
 
           let disposed = false;
 
-          // Re-read the computed ink when the host theme flips.
+          // Re-read the computed inks when the host theme flips.
           const refreshTone = () => {
             if (disposed) return;
             try {
-              api.setColor(currentInk(canvas));
+              api.setColor(currentInk(canvas), currentFishInk(fishProbeRef.current));
             } catch {
               /* tint failure must not stop the animation */
             }
@@ -138,6 +148,19 @@ window.__ModuleLoader__.load({
             height: '100%',
             opacity: '1',
             color: 'var(--dsw-alias-label-primary)',
+          },
+        }),
+        // Invisible probe inside our own overlay: the browser resolves the
+        // secondary-label CSS variable to a concrete rgb() we can read.
+        h('span', {
+          ref: fishProbeRef,
+          style: {
+            position: 'absolute',
+            width: 0,
+            height: 0,
+            overflow: 'hidden',
+            visibility: 'hidden',
+            color: 'var(--dsw-alias-label-secondary)',
           },
         }),
       );

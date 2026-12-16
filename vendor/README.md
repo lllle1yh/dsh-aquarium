@@ -50,7 +50,7 @@ no `document` access, no CSS and no opaque painting.
   sample and shade decision is upstream's; only the colour mapping changed to
   `rgba(ink, alpha)`, where the host passes its primary label colour (deeper
   neutral grey, follows light/dark). Alpha budget: glyphs 0.32-0.78 by shade,
-  eye 0.88, fish 0.5-0.85, dots/heat 0.1-0.5. The upstream species `tint` data is kept
+  eye 0.88, dots/heat 0.1-0.5. The upstream species `tint` data is kept
   (marked unused) so the shape tables stay byte-comparable with upstream.
 - **c. Calm motion** (`engine-adapter.js`): one commented place scales every
   fixed simulation tick to `0.45x` wall-clock time. Upstream schooling, alarm
@@ -79,12 +79,16 @@ no `document` access, no CSS and no opaque painting.
   ASCII art in upstream's README.
 - **k. Visible small fish** (`upstream/renderer.ts`): fish dashes get their own
   larger font (`max(11, ch * 1.15)` px) and the fish alpha budget is raised to
-  0.5-0.85, so schools read as swimming dashes instead of dust. `drawSharks`
+  0.55-0.9, so schools read as swimming dashes instead of dust. `drawSharks`
   restores the shark font afterwards.
 - **l. Bigger cast** (`upstream/world.ts`): the shark length base goes from
   `clamp(minSide * 0.44, 170, 430)` to `clamp(minSide * 0.56, 210, 560)` px,
   so all three sharks read larger while the layer stays transparent and
   click-through.
+- **m. Soft fish ink** (`upstream/renderer.ts` + `engine-adapter.js`): the fish
+  dashes keep their own, lighter ink (`fishColor`, the host's secondary label
+  colour) instead of sharing the deeper shark ink, so darkening the sharks
+  never darkens the `-` schools. `setColor(color, fishColor)` updates both.
 
 ## Tuning numbers
 
@@ -94,8 +98,8 @@ no `document` access, no CSS and no opaque painting.
 - Reduced motion: settle to 4 simulated seconds (<= 600 steps), then one frame.
 - Fish budget: `max(24, round(170 x density))`.
 - DPR: `min(devicePixelRatio, 2)`.
-- Ink: the host passes the theme's primary label colour (deeper neutral grey
-  that follows light/dark), so the aquarium is plain monochrome ASCII, no tint.
+- Ink: sharks use the theme's primary label colour (deep neutral grey); fish
+  keep the lighter secondary label colour. Both follow light/dark, no tint.
 - Cell size (patch g), the coverage threshold (patch h), glyph-only sharks
   (patch j) and fish size/alpha (patch k) live in `upstream/renderer.ts`.
 

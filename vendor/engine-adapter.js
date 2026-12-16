@@ -256,6 +256,8 @@ function AqEngine(canvas, options) {
   this.density = aqDensity(opts.density);
   this.reducedMotion = !!opts.reducedMotion;
   this.ink = aqParseColor(opts.color);
+  // [dsh-aquarium patch m] Optional separate, lighter ink for the fish dashes.
+  this.fishInk = opts.fishColor ? aqParseColor(opts.fishColor) : null;
 
   // [dsh-aquarium patch d] Density only scales the fish budget; the shark cast
   // is fixed, so the layer always reads as two big sharks and a mako.
@@ -266,6 +268,7 @@ function AqEngine(canvas, options) {
   this.renderer = new AsciiRenderer(canvas);
   this.renderer.setOpacity(this.opacity);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (this.fishInk) this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
   this.world = new World(AQ_SHARKS, undefined, this.maxFish);
 
   this.resizeObserver = null;
@@ -400,10 +403,14 @@ AqEngine.prototype.resume = function () {
   this.schedule();
 };
 
-AqEngine.prototype.setColor = function (color) {
+AqEngine.prototype.setColor = function (color, fishColor) {
   if (this.destroyed) return;
   this.ink = aqParseColor(color);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
+  if (typeof fishColor === "string") {
+    this.fishInk = aqParseColor(fishColor);
+    this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
+  }
   // Retint the standing frame immediately when no frame will follow.
   if (this.userPaused || this.reducedMotion) {
     this.renderer.render(this.world, AQ_STEP);
@@ -453,8 +460,8 @@ function createAquarium(canvas, options) {
     resume: function () {
       engine.resume();
     },
-    setColor: function (color) {
-      engine.setColor(color);
+    setColor: function (color, fishColor) {
+      engine.setColor(color, fishColor);
     },
   };
 }
