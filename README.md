@@ -31,14 +31,14 @@ A transparent ASCII aquarium plugin for the [DeepSeek Harness](https://github.co
 ### Command line
 
 ```powershell
-# from the GitHub repository
-dsh plugin --profile <profile> add github:lllle1yh/dsh-aquarium
+# from the GitHub repository (Web profile shown; replace with your profile)
+dsh plugin --profile web add github:lllle1yh/dsh-aquarium
 
 # or from npm
-dsh plugin --profile <profile> add dsh-aquarium
+dsh plugin --profile web add dsh-aquarium
 ```
 
-Replace `<profile>` with your Web profile name (for example `web` or `desktop`).
+Replace `web` with your Web profile name (for example `desktop`).
 
 ## Usage
 
@@ -124,3 +124,7 @@ npm test
 ## License
 
 [MIT](LICENSE) © dsh-Aquarium contributors. Vendored upstream portions remain under their original MIT license.
+
+## Community listing
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
