@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Mount the aquarium inside the conversation frame (`conversation.hero.frame` HOC) behind the conversation content instead of the frame-wide `shell.overlay` layer. Messages, code and controls now paint above the fish; the canvas is full opacity on the blank hero and softened to 0.62 in an active conversation.
+
 ## 1.0.1
 
 - Fish dashes keep the lighter secondary label ink and the 0.55–0.9 alpha range, so darkening the sharks does not darken the small fish.

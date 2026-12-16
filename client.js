@@ -2164,8 +2164,13 @@ function createAquarium(canvas, options) {
  *
  * `node build.mjs` concatenates this file AFTER vendor/aquarium-engine.js and
  * writes the standalone `client.js` that the Harness Web module loader serves.
- * The engine chunk defines `createAquarium` and its internals at module scope,
- * so this factory only wires it into the shell overlay slot.
+ *
+ * Mounting: the layer registers in `conversation.hero.frame` (an HOC slot that
+ * wraps the conversation body) instead of `shell.overlay`. The canvas is placed
+ * BEHIND the conversation content (z-index -1 inside an isolated wrapper), so
+ * messages, code and controls always paint on top and the fish only show in
+ * the blank parts of the conversation area. This is the same seat the built-in
+ * home whale uses.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-aquarium',
@@ -2173,7 +2178,7 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
 
-    /** Overlay entry id inside `shell.overlay`. */
+    /** Overlay entry id inside `conversation.hero.frame`. */
     const ENTRY_ID = 'dsh-aquarium';
 
     /** Tunables of the ambient layer. Keep it quiet: artwork, not chrome. */
@@ -2181,6 +2186,10 @@ window.__ModuleLoader__.load({
       opacity: 1,
       density: 0.9,
     };
+
+    /** Canvas opacity: full on the blank hero, softer behind an active chat. */
+    const HERO_OPACITY = '1';
+    const CHAT_OPACITY = '0.62';
 
     /**
      * Sharks draw with the host's primary label colour (deep neutral ink);
@@ -2225,7 +2234,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function AquariumLayer(props) {
+    function AquariumFrame(props) {
       const canvasRef = React.useRef(null);
       const fishProbeRef = React.useRef(null);
 
@@ -2290,28 +2299,36 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
-          'aria-hidden': true,
           'data-dsh-aquarium': true,
           style: {
-            position: 'fixed',
-            inset: 0,
-            overflow: 'hidden',
-            pointerEvents: 'none',
-            userSelect: 'none',
-            zIndex: 0,
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            flex: '1 1 0',
+            minWidth: 0,
+            minHeight: 0,
+            isolation: 'isolate',
           },
         },
+        // Behind the conversation content: the wrapper is its own stacking
+        // context, so z-index -1 paints above the page background but below
+        // messages, code, the composer and every control.
         h('canvas', {
           ref: canvasRef,
+          'aria-hidden': true,
           style: {
-            display: 'block',
+            position: 'absolute',
+            inset: 0,
             width: '100%',
             height: '100%',
-            opacity: '1',
+            zIndex: -1,
+            pointerEvents: 'none',
+            display: 'block',
+            opacity: props.hero ? HERO_OPACITY : CHAT_OPACITY,
             color: 'var(--dsw-alias-label-primary)',
           },
         }),
-        // Invisible probe inside our own overlay: the browser resolves the
+        // Invisible probe inside our own wrapper: the browser resolves the
         // secondary-label CSS variable to a concrete rgb() we can read.
         h('span', {
           ref: fishProbeRef,
@@ -2324,6 +2341,7 @@ window.__ModuleLoader__.load({
             color: 'var(--dsw-alias-label-secondary)',
           },
         }),
+        props.children,
       );
     }
 
@@ -2332,13 +2350,13 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(
           () =>
-            ctx.slots.inject('shell.overlay', () =>
+            ctx.slots.inject('conversation.hero.frame', () =>
               ctx.slots.register(
-                { name: 'shell.overlay', id: ENTRY_ID, order: -50 },
-                (props) => h(AquariumLayer, { ...props, ctx }),
+                { name: 'conversation.hero.frame', id: ENTRY_ID },
+                (props) => h(AquariumFrame, { ...props, ctx }),
               ),
             ),
-          'dsh-aquarium: overlay layer',
+          'dsh-aquarium: conversation frame layer',
         );
       },
     };
