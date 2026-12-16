@@ -1,0 +1,59 @@
+{
+  "name": "dsh-aquarium",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A transparent ASCII aquarium drifting behind the DeepSeek Harness web UI.",
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "aquarium",
+    "ascii",
+    "sharks",
+    "background",
+    "decoration"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lllle1yh/dsh-aquarium.git"
+  },
+  "homepage": "https://github.com/lllle1yh/dsh-aquarium#readme",
+  "bugs": {
+    "url": "https://github.com/lllle1yh/dsh-aquarium/issues"
+  },
+  "scripts": {
+    "build:engine": "node vendor/build-engine.mjs",
+    "build": "node build.mjs",
+    "test": "node vendor/smoke.mjs && node test/glue.mjs",
+    "check": "node vendor/build-engine.mjs && node build.mjs && node vendor/smoke.mjs && node test/glue.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
+}
