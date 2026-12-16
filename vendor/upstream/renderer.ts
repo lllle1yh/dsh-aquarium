@@ -33,6 +33,9 @@ const DOT_ALPHA_MAX = 0.5;
 const FISH_ALPHA_MIN = 0.55;
 const FISH_ALPHA_MAX = 0.9;
 const SKIN_BLOCK_ALPHA = 0.55;
+// [dsh-aquarium patch n] Alpha of the coloured water wash under a shark's
+// glyphs; the wash keeps the silhouette readable and distinct from UI text.
+const WASH_ALPHA = 0.26;
 const GLYPH_ALPHA_MIN = 0.32;
 const GLYPH_ALPHA_MAX = 0.78;
 const EYE_ALPHA = 0.88;
@@ -282,6 +285,9 @@ export class AsciiRenderer {
   // [dsh-aquarium patch m] Fish keep their own lighter tone so the small
   // dashes do not get darkened along with the shark ink.
   private fishInk: [number, number, number] | null = null;
+  // [dsh-aquarium patch n] Soft water colour used to fill solid shark cells
+  // behind the neutral glyphs.
+  private washInk: [number, number, number] = [72, 145, 205];
   private opacity = 1;
 
   private dotKind = new Uint8Array(0); // 0 none, 1 blue, 2 green, 3 red, 4 pale
@@ -356,6 +362,22 @@ export class AsciiRenderer {
       clamp(Math.round(b), 0, 255),
     ];
     this.buildStyles();
+  }
+
+  /** [dsh-aquarium patch n] Water-colour wash under the shark glyphs. */
+  private washRgba(alpha: number) {
+    const [r, g, b] = this.washInk;
+    const a = clamp(alpha * this.opacity, 0, 0.98);
+    return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+  }
+
+  /** [dsh-aquarium patch n] Retint the fill wash without touching glyph ink. */
+  setWash(r: number, g: number, b: number) {
+    this.washInk = [
+      clamp(Math.round(r), 0, 255),
+      clamp(Math.round(g), 0, 255),
+      clamp(Math.round(b), 0, 255),
+    ];
   }
 
   /** [dsh-aquarium patch b] Retint without touching the simulation. */
@@ -867,9 +889,11 @@ export class AsciiRenderer {
         glyph = SKIN_RAMP[clamp(Math.floor((1 - shade) * 8.99) + jitter, 0, SKIN_RAMP.length - 1)];
       }
       level *= dim;
-      // [dsh-aquarium patch j] No solid ink wash: the grey fillRect block is
-      // gone, so a shark is pure ASCII glyphs like the upstream README art.
-      // `level` is kept for parity with the upstream shading math.
+      // [dsh-aquarium patch n] Soft water-colour wash fills the solid cell so
+      // the shark silhouette reads as its own shape instead of looking like
+      // stray dark text; the glyph on top stays neutral theme ink.
+      ctx.fillStyle = this.washRgba(WASH_ALPHA * (0.75 + 0.25 * (level / 255)));
+      ctx.fillRect(x + 1, y + 1, cw - 1, ch - 1);
 
       // [dsh-aquarium patch b] One ink glyph: shade sets the alpha and the eye
       // stays the brightest cell, though never fully opaque.

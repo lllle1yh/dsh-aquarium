@@ -261,7 +261,14 @@ function assertTransparent(canvas, calls, label) {
   const styles = [...calls.fillStyles];
   assert.ok(calls.fillText > glyphsBefore, 'setColor while paused must repaint');
   assert.ok(styles.length > 0, 'setColor while paused must repaint with the new ink');
-  for (const style of styles) assert.match(style, /^rgba\(200,160,216,/, `unexpected retint: ${style}`);
+  for (const style of styles) {
+    // Glyph/dot ink follows the new colour; the soft water wash keeps its own colour.
+    assert.match(style, /^rgba\((200,160,216|72,145,205),/, `unexpected retint: ${style}`);
+  }
+  assert.ok(
+    styles.some((style) => style.startsWith('rgba(200,160,216,')),
+    'setColor must repaint glyph ink with the new colour',
+  );
   assert.equal(env.rafQueue.length, 0, 'a retint must not resurrect the paused loop');
   aquarium.destroy();
 }
@@ -279,7 +286,11 @@ function assertTransparent(canvas, calls, label) {
   calls.fillStyles.clear();
   aquarium.setColor('steelblue');
   assert.ok(calls.fillText > drawBefore, 'setColor must repaint the still frame');
-  for (const style of calls.fillStyles) assert.match(style, /^rgba\(70,130,180,/);
+  for (const style of calls.fillStyles) assert.match(style, /^rgba\((70,130,180|72,145,205),/);
+  assert.ok(
+    [...calls.fillStyles].some((style) => style.startsWith('rgba(70,130,180,')),
+    'setColor must repaint the still frame with the new ink',
+  );
   assert.equal(env.rafQueue.length, 0, 'reduced motion must still not schedule RAF');
   aquarium.destroy();
 }
@@ -315,8 +326,11 @@ function assertTransparent(canvas, calls, label) {
   const stylesA = [...a.calls.fillStyles];
   const stylesB = [...b.calls.fillStyles];
   assert.ok(stylesA.length > 0 && stylesB.length > 0);
-  assert.ok(stylesA.every((s) => s.startsWith('rgba(10,20,30,')));
-  assert.ok(stylesB.every((s) => s.startsWith('rgba(200,210,220,')));
+  // Glyph ink differs per instance; the shared water wash keeps its own colour.
+  assert.ok(stylesA.some((s) => s.startsWith('rgba(10,20,30,')));
+  assert.ok(stylesB.some((s) => s.startsWith('rgba(200,210,220,')));
+  for (const s of stylesA) assert.match(s, /^rgba\((10,20,30|72,145,205),/);
+  for (const s of stylesB) assert.match(s, /^rgba\((200,210,220|72,145,205),/);
   aquaA.destroy();
   aquaB.destroy();
 }

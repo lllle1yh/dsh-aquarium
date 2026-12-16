@@ -23,12 +23,14 @@ The plugin's root `build.mjs` concatenates `vendor/aquarium-engine.js` ahead of
 
 ```js
 const aquarium = createAquarium(canvas, {
-  color: 'rgb(150, 158, 170)', // CSS colour: hex / rgb(a) / hsl(a) / named
+  color: 'rgb(150, 158, 170)', // shark glyph ink; CSS colour
+  fishColor: 'rgb(150, 158, 170)', // optional lighter fish-dash ink
+  washColor: 'rgb(72, 145, 205)',  // optional water wash behind shark glyphs
   opacity: 1,                  // 0..1 alpha budget, default 1 (0 clears only)
   density: 1,                  // fish population scale (170 fish per unit)
   reducedMotion: false,        // settle the world, draw one still frame
 });
-aquarium.setColor(color);      // live retint (theme flip); also repaints while paused
+aquarium.setColor(color, fishColor?); // live retint (theme flip); also repaints while paused
 aquarium.pause();              // stop RAF, keep the last frame
 aquarium.resume();
 aquarium.destroy();            // cancel RAF, disconnect observers, remove listeners, clear
@@ -74,9 +76,10 @@ no `document` access, no CSS and no opaque painting.
   0.6 sub-cell coverage for a solid cell, which left holes in a turning pose;
   0.45 keeps the torso filled and only the silhouette edge anti-aliased.
 - **j. Pure ASCII sharks** (`upstream/renderer.ts`): the grey solid-cell
-  `fillRect` wash is removed. Every shark cell is now a glyph from upstream's
+  `fillRect` wash was removed. Every shark cell is a glyph from upstream's
   ramps (`:;t%SX8#@`, fins `%;tS:`, ridge `@8%`, edges, eye `o`), like the
-  ASCII art in upstream's README.
+  ASCII art in upstream's README. (Patch n adds a coloured wash back behind the
+  glyphs; the glyphs themselves remain the only ink.)
 - **k. Visible small fish** (`upstream/renderer.ts`): fish dashes get their own
   larger font (`max(11, ch * 1.15)` px) and the fish alpha budget is raised to
   0.55-0.9, so schools read as swimming dashes instead of dust. `drawSharks`
@@ -89,6 +92,11 @@ no `document` access, no CSS and no opaque painting.
   dashes keep their own, lighter ink (`fishColor`, the host's secondary label
   colour) instead of sharing the deeper shark ink, so darkening the sharks
   never darkens the `-` schools. `setColor(color, fishColor)` updates both.
+- **n. Water-colour wash** (`upstream/renderer.ts` + `engine-adapter.js`): a
+  translucent wash (`washColor`, default `rgb(72, 145, 205)`, alpha `0.26 x`
+  shade) is filled behind each solid shark cell so the silhouette reads as its
+  own shape rather than stray text. Shark/fish glyph ink stays neutral; the
+  wash has its own `setWash()` and is passed through the `washColor` option.
 
 ## Tuning numbers
 
@@ -99,9 +107,11 @@ no `document` access, no CSS and no opaque painting.
 - Fish budget: `max(24, round(170 x density))`.
 - DPR: `min(devicePixelRatio, 2)`.
 - Ink: sharks use the theme's primary label colour (deep neutral grey); fish
-  keep the lighter secondary label colour. Both follow light/dark, no tint.
-- Cell size (patch g), the coverage threshold (patch h), glyph-only sharks
-  (patch j) and fish size/alpha (patch k) live in `upstream/renderer.ts`.
+  keep the lighter secondary label colour. Both follow light/dark. Shark solid
+  cells get the water-blue wash (patch n).
+- Cell size (patch g), the coverage threshold (patch h), shark glyphs and the
+  wash (patches j/n) and fish size/alpha (patch k) live in
+  `upstream/renderer.ts`.
 
 ## Rebuild and verify
 

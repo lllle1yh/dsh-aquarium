@@ -32,6 +32,9 @@ var AQ_MOTION_SCALE = 0.45;
 var AQ_MAX_DPR = 2;
 
 var AQ_DEFAULT_COLOR = "rgb(150,205,235)";
+// [dsh-aquarium patch n] Soft water-blue under the shark glyphs; set by
+// `washColor` so the drawn silhouette stands apart from neutral UI text.
+var AQ_DEFAULT_WASH = "rgb(72,145,205)";
 var AQ_DEFAULT_OPACITY = 1;
 var AQ_DEFAULT_DENSITY = 1;
 var AQ_DENSITY_MIN = 0.2;
@@ -258,6 +261,8 @@ function AqEngine(canvas, options) {
   this.ink = aqParseColor(opts.color);
   // [dsh-aquarium patch m] Optional separate, lighter ink for the fish dashes.
   this.fishInk = opts.fishColor ? aqParseColor(opts.fishColor) : null;
+  // [dsh-aquarium patch n] Optional water-wash colour behind the shark glyphs.
+  this.washInk = aqParseColor(opts.washColor || AQ_DEFAULT_WASH);
 
   // [dsh-aquarium patch d] Density only scales the fish budget; the shark cast
   // is fixed, so the layer always reads as two big sharks and a mako.
@@ -269,6 +274,7 @@ function AqEngine(canvas, options) {
   this.renderer.setOpacity(this.opacity);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
   if (this.fishInk) this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
+  this.renderer.setWash(this.washInk[0], this.washInk[1], this.washInk[2]);
   this.world = new World(AQ_SHARKS, undefined, this.maxFish);
 
   this.resizeObserver = null;

@@ -714,6 +714,7 @@ const DOT_ALPHA_MAX = 0.5;
 const FISH_ALPHA_MIN = 0.55;
 const FISH_ALPHA_MAX = 0.9;
 const SKIN_BLOCK_ALPHA = 0.55;
+const WASH_ALPHA = 0.26;
 const GLYPH_ALPHA_MIN = 0.32;
 const GLYPH_ALPHA_MAX = 0.78;
 const EYE_ALPHA = 0.88;
@@ -1122,6 +1123,11 @@ class AsciiRenderer {
         235
     ];
     fishInk = null;
+    washInk = [
+        72,
+        145,
+        205
+    ];
     opacity = 1;
     dotKind = new Uint8Array(0);
     dotPhase = new Float32Array(0);
@@ -1181,6 +1187,18 @@ class AsciiRenderer {
             clamp(Math.round(b), 0, 255)
         ];
         this.buildStyles();
+    }
+    washRgba(alpha) {
+        const [r, g, b] = this.washInk;
+        const a = clamp(alpha * this.opacity, 0, 0.98);
+        return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+    }
+    setWash(r, g, b) {
+        this.washInk = [
+            clamp(Math.round(r), 0, 255),
+            clamp(Math.round(g), 0, 255),
+            clamp(Math.round(b), 0, 255)
+        ];
     }
     setInk(r, g, b) {
         this.ink = [
@@ -1586,6 +1604,8 @@ class AsciiRenderer {
                 glyph = SKIN_RAMP[clamp(Math.floor((1 - shade) * 8.99) + jitter, 0, SKIN_RAMP.length - 1)];
             }
             level *= dim;
+            ctx.fillStyle = this.washRgba(WASH_ALPHA * (0.75 + 0.25 * (level / 255)));
+            ctx.fillRect(x + 1, y + 1, cw - 1, ch - 1);
             const glyphAlpha = GLYPH_ALPHA_MIN + (GLYPH_ALPHA_MAX - GLYPH_ALPHA_MIN) * shade;
             ctx.fillStyle = this.rgba(flag === FLAG_EYE ? EYE_ALPHA : glyphAlpha);
             ctx.fillText(glyph, x + cw / 2, y + ch / 2 + 1);
@@ -1720,6 +1740,9 @@ var AQ_MOTION_SCALE = 0.45;
 var AQ_MAX_DPR = 2;
 
 var AQ_DEFAULT_COLOR = "rgb(150,205,235)";
+// [dsh-aquarium patch n] Soft water-blue under the shark glyphs; set by
+// `washColor` so the drawn silhouette stands apart from neutral UI text.
+var AQ_DEFAULT_WASH = "rgb(72,145,205)";
 var AQ_DEFAULT_OPACITY = 1;
 var AQ_DEFAULT_DENSITY = 1;
 var AQ_DENSITY_MIN = 0.2;
@@ -1946,6 +1969,8 @@ function AqEngine(canvas, options) {
   this.ink = aqParseColor(opts.color);
   // [dsh-aquarium patch m] Optional separate, lighter ink for the fish dashes.
   this.fishInk = opts.fishColor ? aqParseColor(opts.fishColor) : null;
+  // [dsh-aquarium patch n] Optional water-wash colour behind the shark glyphs.
+  this.washInk = aqParseColor(opts.washColor || AQ_DEFAULT_WASH);
 
   // [dsh-aquarium patch d] Density only scales the fish budget; the shark cast
   // is fixed, so the layer always reads as two big sharks and a mako.
@@ -1957,6 +1982,7 @@ function AqEngine(canvas, options) {
   this.renderer.setOpacity(this.opacity);
   this.renderer.setInk(this.ink[0], this.ink[1], this.ink[2]);
   if (this.fishInk) this.renderer.setFishInk(this.fishInk[0], this.fishInk[1], this.fishInk[2]);
+  this.renderer.setWash(this.washInk[0], this.washInk[1], this.washInk[2]);
   this.world = new World(AQ_SHARKS, undefined, this.maxFish);
 
   this.resizeObserver = null;

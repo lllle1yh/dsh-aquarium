@@ -153,7 +153,7 @@ const ctx = {
   },
   slots: {
     inject(ownerKey, callback) {
-      assert.equal(ownerKey, 'conversation.hero.frame');
+      assert.equal(ownerKey, 'shell.overlay');
       return callback();
     },
     register(options, component) {
@@ -166,26 +166,23 @@ const ctx = {
 factory.apply(ctx);
 assert.equal(registrations.length, 1, 'exactly one slot entry expected');
 const registration = registrations[0];
-assert.equal(registration.options.name, 'conversation.hero.frame');
+assert.equal(registration.options.name, 'shell.overlay');
 assert.equal(registration.options.id, 'dsh-aquarium');
+assert.equal(registration.options.order, -50);
 
-// ── mount (HOC frame: canvas behind children) ───────────────────────────────
-const children = { type: 'div', props: { 'data-test-child': true } };
-const wrapperTree = registration.component({ hero: true, children });
+// ── mount ───────────────────────────────────────────────────────────────────
+const wrapperTree = registration.component({});
 assert.equal(typeof wrapperTree.type, 'function', 'entry must render the aquarium component');
 const tree = wrapperTree.type(wrapperTree.props);
 assert.equal(tree.type, 'div', 'entry must render a wrapper element');
 const wrapperStyle = tree.props.style;
-assert.equal(wrapperStyle.position, 'relative');
-assert.equal(wrapperStyle.isolation, 'isolate');
-assert.equal(wrapperStyle.pointerEvents, undefined, 'the HOC must not block pointer events');
-assert.equal(tree.props['aria-hidden'], undefined, 'the wrapper contains the conversation and must stay accessible');
+assert.equal(wrapperStyle.position, 'fixed');
+assert.equal(wrapperStyle.pointerEvents, 'none');
+assert.equal(wrapperStyle.zIndex, 0);
+assert.equal(tree.props['aria-hidden'], true);
 const canvasNode = tree.children[0];
 assert.equal(canvasNode.type, 'canvas', 'entry must render a canvas');
-assert.equal(canvasNode.props.style.zIndex, -1, 'canvas must sit behind the conversation content');
-assert.equal(canvasNode.props.style.pointerEvents, 'none');
-assert.equal(canvasNode.props.style.opacity, '1', 'hero uses full opacity');
-assert.equal(tree.children[2], children, 'children must be rendered unchanged after the canvas');
+assert.equal(canvasNode.props.style.opacity, '1');
 
 // Pump ~90 fake frames through the engine's rAF loop.
 const pump = (frames) => {
